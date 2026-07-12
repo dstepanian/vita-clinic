@@ -33,6 +33,13 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# clinic data — never commit patient data or its backups
+prisma/*.db
+prisma/*.db-journal
+/backups/
+/uploads/
+*.tar.gz
+
 # vercel
 .vercel
 

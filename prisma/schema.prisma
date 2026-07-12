@@ -1,0 +1,359 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Staff & auth ────────────────────────────────────────────────
+
+model User {
+  id           String        @id @default(cuid())
+  username     String        @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         String // ADMIN | DOCTOR | RECEPTIONIST | NURSE
+  specialty    String? // for doctors, e.g. "Թերապևտ"
+  phone        String?
+  active       Boolean       @default(true)
+  commissionPercent Int      @default(0) // doctor's % of billed services
+  createdAt    DateTime      @default(now())
+  appointments Appointment[]
+  visits       Visit[]
+  labOrders    LabOrder[]
+}
+
+// ─── Patients & EMR ──────────────────────────────────────────────
+
+model Patient {
+  id            String         @id @default(cuid())
+  cardNumber    Int            @unique // auto-incremented card number, set in code
+  firstName     String
+  lastName      String
+  middleName    String?
+  dob           DateTime
+  gender        String // MALE | FEMALE
+  phone         String?
+  email         String?
+  address       String?
+  documentId    String? // passport / ID number
+  bloodType     String? // e.g. "A+", "O-"
+  allergies     String?
+  chronic       String? // chronic conditions
+  notes         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  appointments  Appointment[]
+  visits        Visit[]
+  invoices      Invoice[]
+  labOrders     LabOrder[]
+  documents     Document[]
+  smsMessages   SmsMessage[]
+}
+
+model Appointment {
+  id        String   @id @default(cuid())
+  patient   Patient  @relation(fields: [patientId], references: [id])
+  patientId String
+  doctor    User     @relation(fields: [doctorId], references: [id])
+  doctorId  String
+  startsAt  DateTime
+  duration  Int      @default(30) // minutes
+  status    String   @default("SCHEDULED") // SCHEDULED | ARRIVED | IN_PROGRESS | COMPLETED | CANCELLED | NO_SHOW
+  reason    String?
+  notes     String?
+  createdAt DateTime @default(now())
+  visit     Visit?
+  smsMessages SmsMessage[]
+
+  @@index([doctorId, startsAt])
+  @@index([patientId])
+}
+
+model Visit {
+  id            String         @id @default(cuid())
+  patient       Patient        @relation(fields: [patientId], references: [id])
+  patientId     String
+  doctor        User           @relation(fields: [doctorId], references: [id])
+  doctorId      String
+  appointment   Appointment?   @relation(fields: [appointmentId], references: [id])
+  appointmentId String?        @unique
+  date          DateTime       @default(now())
+  complaint     String? // գանգատներ
+  examination   String? // զննում
+  diagnosis     String? // ախտորոշում
+  icdCode       String?
+  treatment     String? // նշանակումներ
+  notes         String?
+  // vitals
+  temperature   Float?
+  pulse         Int?
+  bpSystolic    Int?
+  bpDiastolic   Int?
+  weight        Float?
+  height        Float?
+  prescriptions Prescription[]
+  labOrders     LabOrder[]
+  invoices      Invoice[]
+
+  @@index([patientId, date])
+}
+
+model Prescription {
+  id         String @id @default(cuid())
+  visit      Visit  @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitId    String
+  medication String
+  dosage     String? // e.g. "500 մգ"
+  frequency  String? // e.g. "օրը 2 անգամ"
+  duration   String? // e.g. "7 օր"
+  notes      String?
+}
+
+model Document {
+  id        String   @id @default(cuid())
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patientId String
+  title     String
+  fileName  String
+  filePath  String
+  mimeType  String
+  createdAt DateTime @default(now())
+}
+
+// ─── Lab ─────────────────────────────────────────────────────────
+
+model LabTestType {
+  id       String      @id @default(cuid())
+  name     String
+  unit     String? // e.g. "գ/լ"
+  refRange String? // e.g. "120–160"
+  price    Int         @default(0) // AMD
+  category String? // e.g. "Արյան ընդհանուր"
+  active   Boolean     @default(true)
+  results  LabResult[]
+}
+
+model LabOrder {
+  id        String      @id @default(cuid())
+  patient   Patient     @relation(fields: [patientId], references: [id])
+  patientId String
+  doctor    User        @relation(fields: [doctorId], references: [id])
+  doctorId  String
+  visit     Visit?      @relation(fields: [visitId], references: [id])
+  visitId   String?
+  status    String      @default("ORDERED") // ORDERED | IN_PROGRESS | COMPLETED | CANCELLED
+  createdAt DateTime    @default(now())
+  completedAt DateTime?
+  notes     String?
+  results   LabResult[]
+  invoice   Invoice?
+
+  @@index([patientId])
+  @@index([status])
+}
+
+model LabResult {
+  id         String      @id @default(cuid())
+  order      LabOrder    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId    String
+  testType   LabTestType @relation(fields: [testTypeId], references: [id])
+  testTypeId String
+  value      String?
+  flag       String? // NORMAL | LOW | HIGH
+}
+
+// ─── Billing ─────────────────────────────────────────────────────
+
+model Service {
+  id          String              @id @default(cuid())
+  name        String
+  category    String? // e.g. "Խորհրդատվություն", "Պրոցեդուրա"
+  price       Int // AMD
+  active      Boolean             @default(true)
+  items       InvoiceItem[]
+  consumables ServiceConsumable[]
+}
+
+/// Inventory items consumed automatically when a service is billed.
+model ServiceConsumable {
+  id        String        @id @default(cuid())
+  service   Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId String
+  item      InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  itemId    String
+  qty       Int           @default(1)
+
+  @@unique([serviceId, itemId])
+}
+
+model Insurer {
+  id       String    @id @default(cuid())
+  name     String
+  phone    String?
+  contract String? // contract number
+  active   Boolean   @default(true)
+  invoices Invoice[]
+}
+
+model Expense {
+  id       String   @id @default(cuid())
+  date     DateTime @default(now())
+  category String // e.g. "Աշխատավարձ", "Վարձակալություն", "Կոմունալ", "Դեղորայք", "Այլ"
+  amount   Int // AMD
+  notes    String?
+
+  @@index([date])
+}
+
+model IcdCode {
+  id   String @id @default(cuid())
+  code String @unique // e.g. "J06.9"
+  name String // Armenian description
+}
+
+model Medication {
+  id   String @id @default(cuid())
+  name String @unique // e.g. "Ամոքսիցիլին 500մգ"
+}
+
+model VisitTemplate {
+  id          String  @id @default(cuid())
+  name        String // e.g. "ՍՇՎՀ (մրսածություն)"
+  specialty   String? // shown to matching doctors first
+  complaint   String?
+  examination String?
+  diagnosis   String?
+  icdCode     String?
+  treatment   String?
+}
+
+model Invoice {
+  id        String        @id @default(cuid())
+  number    Int           @unique // sequential invoice number, set in code
+  patient   Patient       @relation(fields: [patientId], references: [id])
+  patientId String
+  visit     Visit?        @relation(fields: [visitId], references: [id])
+  visitId   String?
+  labOrder   LabOrder? @relation(fields: [labOrderId], references: [id])
+  labOrderId String?   @unique
+  insurer         Insurer? @relation(fields: [insurerId], references: [id])
+  insurerId       String?
+  coveragePercent Int      @default(0) // insurer covers this % of total
+  insurerAmount   Int      @default(0) // AMD covered by insurer (snapshot)
+  status    String        @default("UNPAID") // UNPAID | PARTIAL | PAID | CANCELLED
+  total     Int           @default(0) // AMD, denormalized sum of items
+  createdAt DateTime      @default(now())
+  items     InvoiceItem[]
+  payments  Payment[]
+
+  @@index([patientId])
+  @@index([status])
+}
+
+model InvoiceItem {
+  id        String   @id @default(cuid())
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoiceId String
+  service   Service? @relation(fields: [serviceId], references: [id])
+  serviceId String?
+  name      String // snapshot of service name at time of billing
+  qty       Int      @default(1)
+  price     Int // unit price snapshot, AMD
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id])
+  invoiceId String
+  amount    Int // AMD
+  method    String   @default("CASH") // CASH | CARD | TRANSFER
+  paidAt    DateTime @default(now())
+  notes     String?
+
+  @@index([paidAt])
+}
+
+// ─── Online booking ──────────────────────────────────────────────
+
+/// Public requests from /book — reception confirms them into Appointments.
+model BookingRequest {
+  id        String   @id @default(cuid())
+  firstName String
+  lastName  String
+  phone     String
+  doctorId  String
+  startsAt  DateTime
+  notes     String?
+  status    String   @default("PENDING") // PENDING | CONFIRMED | REJECTED
+  createdAt DateTime @default(now())
+
+  @@index([status, startsAt])
+}
+
+// ─── Audit ───────────────────────────────────────────────────────
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  userName  String // snapshot of "First Last (username)" at the time
+  action    String // e.g. PATIENT_CREATE, PAYMENT_ADD, LOGIN_FAILED ...
+  entity    String? // e.g. Patient, Invoice
+  entityId  String?
+  summary   String? // human-readable Armenian description
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
+
+// ─── SMS ─────────────────────────────────────────────────────────
+
+model SmsMessage {
+  id            String       @id @default(cuid())
+  phone         String
+  body          String
+  kind          String       @default("MANUAL") // MANUAL | REMINDER
+  status        String // SENT | FAILED | LOGGED
+  provider      String
+  error         String?
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+  appointmentId String?
+  patient       Patient?     @relation(fields: [patientId], references: [id])
+  patientId     String?
+  createdAt     DateTime     @default(now())
+
+  @@index([appointmentId, kind])
+  @@index([createdAt])
+}
+
+// ─── Inventory ───────────────────────────────────────────────────
+
+model InventoryItem {
+  id          String          @id @default(cuid())
+  name        String
+  category    String? // e.g. "Դեղորայք", "Ծախսանյութ"
+  unit        String          @default("հատ") // հատ, տուփ, մլ ...
+  quantity    Int             @default(0)
+  minQuantity Int             @default(0) // low-stock threshold
+  expiryDate  DateTime?
+  supplier    String?
+  notes       String?
+  movements   StockMovement[]
+  consumedBy  ServiceConsumable[]
+}
+
+model StockMovement {
+  id        String        @id @default(cuid())
+  item      InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  itemId    String
+  type      String // IN | OUT | ADJUST
+  qty       Int // positive number; direction from type
+  reason    String?
+  createdAt DateTime      @default(now())
+
+  @@index([itemId, createdAt])
+}

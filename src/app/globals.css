@@ -1,26 +1,36 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-noto-armenian), system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* Print: hide app chrome, show only the printable area */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+  }
+  .print-area {
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
+
+/* Form controls baseline */
+input,
+select,
+textarea {
+  @apply border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white
+    focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500
+    disabled:bg-slate-100 disabled:text-slate-400;
+}
+
+label {
+  @apply block text-sm font-medium text-slate-600 mb-1;
 }

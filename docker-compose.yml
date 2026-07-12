@@ -1,0 +1,17 @@
+services:
+  app:
+    build: .
+    container_name: vita-clinic
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: file:/app/prisma/vita-clinic.db
+      COOKIE_SECURE: "true"
+      BACKUP_DIR: /app/backups
+    ports:
+      - "127.0.0.1:3300:3000"
+    volumes:
+      - ./prisma/vita-clinic.db:/app/prisma/vita-clinic.db
+      - ./uploads:/app/uploads
+      - ./backups:/app/backups

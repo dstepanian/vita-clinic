@@ -1,0 +1,11 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="vita-bg" x1="0" y1="0" x2="64" y2="64">
+      <stop offset="0" stop-color="#0ea5e9"/>
+      <stop offset="1" stop-color="#0369a1"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#vita-bg)"/>
+  <path d="M26 14a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v8h8a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4h-8v8a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4v-8h-8a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4h8v-8Z" fill="white"/>
+  <polyline points="16,32 24,32 28,25 33,39 37,29 40,32 48,32" fill="none" stroke="#0369a1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

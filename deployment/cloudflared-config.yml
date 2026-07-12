@@ -1,0 +1,11 @@
+tunnel: 987f08c1-df7f-49ca-8d2d-85f5fa112161
+credentials-file: /etc/cloudflared/987f08c1-df7f-49ca-8d2d-85f5fa112161.json
+
+ingress:
+  - hostname: app.zromek.de
+    service: http://localhost:3000
+  - hostname: everly.zromek.de
+    service: http://localhost:3200
+  - hostname: vita.zromek.de
+    service: http://localhost:3300
+  - service: http_status:404
