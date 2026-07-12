@@ -19,4 +19,5 @@ ENV NODE_ENV=production
 
 EXPOSE 3000
 
-CMD ["npm", "run", "start"]
+# apply any pending schema migrations to the mounted DB, then serve
+CMD ["sh", "-c", "npx prisma migrate deploy && npm run start"]
